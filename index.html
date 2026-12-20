@@ -1,0 +1,152 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>30 комнат • Найди предметы</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+body{margin:0;background:#34203b;font: bold 16px system-ui;color:white}
+main{position:relative;width:min(100vw,58dvh,540px);height:100dvh;margin:auto;overflow:hidden;container-type:inline-size;background:#bb794a none center/372% 201%}
+header,nav,aside{display:flex;align-items:center;justify-content:space-between}
+header button{font-size:3.65cqw;padding-inline:2cqw}header{padding: max(2cqw,env(safe-area-inset-top)) 4cqw 0}
+button,b,article,aside{border:2px solid #273266;border-radius:3cqw;background:linear-gradient(#67d9ff,#1882f9 70%,#1259bc);box-shadow:inset 0 2px #ffffff99,0 3px #173372,0 5px 6px #542d3977;color:white;text-shadow:0 2px 1px #152458;font:bold 4cqw system-ui;padding:1.3cqw 3cqw}
+button{cursor:pointer}button:active{transform:translateY(2px)}button:disabled{filter:grayscale(.8)}
+b{background:#583b53cc;border-color:#ffe3ae}
+nav{margin:5cqw 4cqw 2.6cqw;gap:2cqw}
+article{width:32%;text-align:center;position:relative;padding:0 0 1cqw;font-size:3.5cqw;background:linear-gradient(#1172dd,#5daaff 65%,#1771db)}
+article:before{content:'';position:absolute;top:-1cqw;left:-4%;width:108%;height:4cqw;border-radius:2cqw;background:#123e98;box-shadow:inset 0 0 0 1cqw #3aaaff,0 2px 2px #173372}
+article canvas{display:block;position:relative;width:12cqw;height:12cqw;margin:-4cqw auto 0;filter:drop-shadow(0 2px 1px #392134aa)}
+span{display:block;margin:auto;background:#154caa;border-radius:2cqw;width:55%;box-shadow:0 1px 1px white}
+.done{background:#20b67b}
+aside{margin:0 4cqw;background:#fff1db;padding:1.5cqw;gap:1cqw}
+aside canvas{width:10cqw;height:10cqw;background:#e4c4b9;border-radius:2cqw;box-shadow:inset 0 2px 3px #813c45aa}
+aside button{padding:0;width:11cqw;height:10cqw;font-size:6cqw}
+#floor{position:absolute;bottom:0;width:100%;touch-action:none}
+dialog{background:#fff2d9;color:#542e37;border:4px solid #874334;border-radius:22px;text-align:center;width:min(90vw,370px);padding:18px}dialog::backdrop{background:#26142fa8}dialog button{font-size:16px;margin:4px;padding:10px;border-radius:12px}p{font-weight:500}h2{margin:6px}#msg{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#392036dc;border-radius:20px;font-size:3.6cqw;padding:7px 14px;pointer-events:none}#msg:empty{display:none}
+dialog{max-height:90dvh;overflow:auto}dialog button{margin:3px;min-width:43px}dialog p{font-size:14px}</style>
+<main><header><button id=menu>Уровень 1 ▾</button><b id=timer>00:00</b><button id=hint>💡 2</button></header><nav></nav><aside></aside><canvas id=floor></canvas><div id=msg>Загружаю комнаты…</div><dialog></dialog></main>
+<script>
+const $=s=>document.querySelector(s),floor=$('#floor'),ctx=floor.getContext('2d'),dlg=$('dialog'),rooms='Кухня Каюта Детская Библиотека Оранжерея Мастерская Гараж Башня Студия Экспедиция Сладости Палуба Космос Часовая Цветы Фотолаб Пожарная Алхимия Концерт Шале Кафе Аквариум Карнавал Музей Сад Ателье Ангар Особняк Диско Оазис'.split(' '),names='Кастрюля Ложка Венчик Тостер Морковь Кружка Сыр Чайник Прихватка Скалка Якорь Звезда Круг Ракушка Парусник Бинокль Сундук Ведро Рыба Компас Мишка Поезд Кукла Лошадка Мяч Ракета Кубики Утёнок Робот Юла Книга Свиток Чернила Свеча Глобус Лупа Очки Часы Перо Машинка Кактус Лейка Тюльпан Лопатка Клубника Перчатка Подсолнух Секатор Груша Коровка Палитра Кисть Краска Мелок Мольберт Банка Ножницы Камера Линейка Ластик Молоток Ключ Шина Масло Ящик Отвёртка Дрель Каска Клещи Конус Шляпа Шар Зелье Палочка Череп Книга Ключ Лягушка Фонарь Звезда Гитара Барабан Труба Скрипка Микрофон Наушники Пластинка Гармошка Саксофон Бубен Карта Рюкзак Ботинки Фонарик Канат Топор Фляга Палатка Шишка Плитка'.split(' '),backgrounds=['art-0.png','art-1.png','art-2.png','art-3.png']
+let sprites=[],items=[],tray=[],goals=[],level=0,hints,lit,start,pause,over=false,timeout,best={}
+try{best=JSON.parse(localStorage.roomsBest||'{}')}catch{}
+function icon(id){let c=document.createElement('canvas');c.width=c.height=120;if(id!=null)c.getContext('2d').drawImage(sprites[id],0,0,120,120);return c}
+function hud(){
+$('#menu').textContent=(level+1)+' · '+rooms[level]+' ▾'
+$('#hint').textContent='💡 '+hints;$('#hint').disabled=!hints
+$('nav').replaceChildren(...goals.map(g=>{let a=document.createElement('article');a.append(icon(g.id),names[g.id]);a.insertAdjacentHTML('beforeend','<span>'+g.n+' / '+g.max+'</span>');if(g.n===g.max)a.className='done';return a}))
+$('aside').replaceChildren(...Array.from({length:6},(_,i)=>icon(tray[i]?.id)))
+let undo=document.createElement('button');undo.textContent='↶';undo.disabled=!tray.length;undo.onclick=()=>{tray.pop().gone=false;hud();draw()};$('aside').append(undo)}
+function resize(){let h=$('main').clientHeight-$('aside').offsetTop-$('aside').offsetHeight-7;floor.style.height=h+'px';floor.width=900;floor.height=900*h/floor.clientWidth;draw()}
+function draw(){
+ctx.clearRect(0,0,900,floor.height)
+for(let o of items)if(!o.gone){ctx.save();ctx.translate(o.x,o.y*floor.height);ctx.rotate(o.r);if(o===lit){ctx.strokeStyle='#fff664';ctx.lineWidth=9;ctx.beginPath();ctx.arc(0,0,o.s*.52,0,7);ctx.stroke()}
+ctx.shadowColor='#50221bb0';ctx.shadowOffsetY=7;ctx.shadowBlur=6;ctx.drawImage(sprites[o.id],-o.s/2,-o.s/2,o.s,o.s);ctx.restore()}}
+function shuffle(a){for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function localStorageSafe(){try{return localStorage.currentRoom}catch{}}
+function play(l){try{localStorage.currentRoom=l}catch{}
+dlg.close();level=l;items=[];tray=[];lit=null;hints=l<5?2:1;over=false;pause=0
+let k=l%10,difficulty=Math.min(9,l),ids=l<10?[[0,4,5],[0,1,8],[0,5,7],[0,3,5],[0,1,7],[0,2,7],[1,2,7],[0,2,6],[0,1,5],[1,3,7]][l].map(i=>10*l+i):[[1,8,44],[14,15,19],[25,34,79],[37,36,38],[42,46,48],[57,58,51],[67,66,43],[72,73,78],[82,84,86],[92,96,99],[3,6,7],[13,18,12],[21,24,29],[31,32,74],[44,49,47],[56,52,55],[60,65,69],[75,77,71],[88,89,83],[90,94,40]][l-10]
+let p=l%5,style=$('main').style
+if(l<10)style.backgroundImage='url('+backgrounds[Math.floor(l/5)]+')'
+if(l<10)style.backgroundPosition=4.41+(p%3)*45.59+'% '+(p>2?100:0)+'%'
+if(l>=10){
+let t=l%10
+style.backgroundSize='460% 302%'
+style.backgroundImage='url('+backgrounds[2+Math.floor(l/20)]+')'
+style.backgroundPosition=(2.083+t%4*31.944)+'% '+(.16+Math.floor(t/4)*49.84)+'%'
+}else style.backgroundSize=''
+goals=ids.map((id,i)=>({id,max:3+Math.floor((Math.min(9,l)+2-i)/4)+Math.floor(l/10),n:0}))
+hud();resize()
+let total=l<10?50+l*6:106+(l-10)*2,bag=goals.flatMap(g=>Array(g.max).fill(g.id)),other=names.map((_,i)=>i).filter(i=>(Math.floor(i/10)===k||l>=10&&Math.floor(i/10)===(k+Math.floor(l/10)*3)%10)&&!ids.includes(i))
+while(bag.length<total)bag.push(...shuffle(other).slice(0,total-bag.length))
+shuffle(bag)
+let H=floor.height,unit=Math.min(170,Math.sqrt(900*H/bag.length)*(1.02+difficulty*.036))
+bag.forEach((id,i)=>{
+let s=unit*(.78+Math.random()*.47),pad=s*.44,x,y,score=-Infinity
+let pile=i%5===3||l>4&&i%5===4
+for(let j=0;j<45;j++){
+let a=pad+Math.random()*(900-2*pad),b=pad+Math.random()*(H-2*pad)
+let d=Math.min(...items.map(t=>Math.hypot(t.x-a,t.y*H-b)*2/(t.s+s)))
+let value=pile?-Math.abs(d-(.44-difficulty*.013))+1:d
+if(value>score){x=a;y=b;score=value}
+if(!pile&&d>.84-difficulty*.024||pile&&value>.94)break
+}
+items.push({id,x,y:y/H,s,r:(Math.random()-.5)*(1.55+difficulty*.23)})})
+draw();start=Date.now();say('Раздвигай вещи пальцем · Нажимай, чтобы взять')}
+
+
+function say(t){clearTimeout(timeout);$('#msg').textContent=t;timeout=setTimeout(()=>$('#msg').textContent='',2200)}
+function seconds(){return Math.floor(((pause||Date.now())-start)/1000)}
+function fmt(n){return [Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':')}
+setInterval(()=>{if(start)$('#timer').textContent=fmt(seconds())},200)
+function hit(x,y){
+return items.slice().reverse().find(o=>{if(o.gone)return false
+let a=x-o.x,b=y-o.y*floor.height,c=Math.cos(o.r),s=Math.sin(o.r),u=(a*c+b*s)/o.s+.5,v=(b*c-a*s)/o.s+.5
+return u>=0&&u<1&&v>=0&&v<1&&sprites[o.id].getContext('2d').getImageData(u*200,v*200,1,1).data[3]>45})}
+function raise(o){items.splice(items.indexOf(o),1);items.push(o)}
+let drag
+floor.onpointerdown=e=>{
+if(over||!start||drag)return
+let o=hit(e.offsetX*900/floor.clientWidth,e.offsetY*floor.height/floor.clientHeight)
+if(!o)return
+floor.setPointerCapture(e.pointerId)
+drag={o,id:e.pointerId,x:e.clientX,y:e.clientY,a:o.x,b:o.y}}
+floor.onpointermove=e=>{
+if(!drag||drag.id!==e.pointerId)return
+let {o,x,y,a,b}=drag,dx=e.clientX-x,dy=e.clientY-y
+if(!drag.moved&&Math.hypot(dx,dy)<7)return
+if(!drag.moved)raise(o)
+drag.moved=true
+o.x=Math.max(o.s*.34,Math.min(900-o.s*.34,a+dx*900/floor.clientWidth))
+o.y=Math.max(.06,Math.min(.94,b+dy/floor.clientHeight));draw()}
+floor.onpointercancel=()=>drag=null
+floor.onpointerup=e=>{
+if(!drag||drag.id!==e.pointerId)return
+let {o,moved}=drag;drag=null;if(!moved)take(o)}
+function take(o){
+
+o.gone=true;if(lit===o)lit=null
+let g=goals.find(g=>g.id===o.id)
+if(g){g.n++;say('✓ '+names[o.id]+'   '+g.n+' / '+g.max)}else{tray.push(o);say('Лишняя вещь · ↶ вернёт её на место')}
+hud();draw()
+if(tray.length===6)end(false)
+else if(goals.every(g=>g.n===g.max))end(true)}
+function popup(title,body,actions){pause=Date.now();dlg.innerHTML='<h2>'+title+'</h2><p>'+body+'</p>';for(let [label,fn] of actions){let b=document.createElement('button');b.textContent=label;b.onclick=fn;dlg.append(b)}dlg.showModal()}
+function resume(){start+=Date.now()-pause;pause=0;dlg.close()}
+dlg.oncancel=e=>{e.preventDefault();if(!over)resume()}
+function end(win){over=true;pause=Date.now();let n=seconds()
+if(win){best[level]=Math.min(best[level]??Infinity,n);try{localStorage.roomsBest=JSON.stringify(best)}catch{}}
+popup(win?'Уровень '+(level+1)+' пройден!':'Лоток заполнен',win?'Время '+fmt(n)+' · Рекорд '+fmt(best[level]):'Возвращай лишние вещи кнопкой ↶, пока есть место.',[...(win&&level<29?[['Дальше',()=>play(level+1)]]:[]),['Повторить',()=>play(level)],['Уровни',menu]])}
+function menu(){popup('30 комнат','Нажми, чтобы собрать вещь. Перетаскивай верхние предметы, чтобы заглянуть под них. Шесть лишних вещей заполнят лоток. Кнопка ↶ отменяет ошибку.',Array.from({length:30},(_,i)=>[(i+1)+(i in best?' ✓':''),()=>play(i)]).concat(over?[]:[['Продолжить',resume]]))}
+$('#menu').onclick=()=>{if(start)menu()}
+$('#hint').onclick=()=>{if(lit){say("Ищи вещь в жёлтом круге");return}if(hints){lit=items.find(o=>!o.gone&&goals.some(g=>g.id===o.id));raise(lit);hints--;hud();draw()}}
+function extract(img,k){
+let c=document.createElement('canvas'),w=c.width=img.width,h=c.height=img.height,g=c.getContext('2d',{willReadFrequently:true})
+g.drawImage(img,0,0)
+let pixels=g.getImageData(0,0,w,h),d=pixels.data,labels=new Int32Array(w*h),parts=[],n=0
+for(let i=0;i<labels.length;i++){
+if(labels[i]||d[i*4+3]<50)continue
+let q=[i],x=w,y=h,r=0,b=0;labels[i]=++n
+for(let p of q){let a=p%w,t=Math.floor(p/w);x=Math.min(x,a);r=Math.max(r,a);y=Math.min(y,t);b=Math.max(b,t)
+for(let j of [p-1,p+1,p-w,p+w])if(!labels[j]&&d[j*4+3]>=50){labels[j]=n;q.push(j)}}
+if(q.length>200)parts.push({n,x,y,r,b,size:q.length})}
+parts.sort((a,b)=>b.size-a.size)
+let list=parts.slice(0,20).sort((a,b)=>a.y+a.b-b.y-b.b)
+for(let row=0;row<4;row++){
+let group=list.slice(row*5,row*5+5).sort((a,b)=>a.x+a.r-b.x-b.r)
+for(let t of group){
+let {x,y,r,b,n}=t,W=r-x+1,H=b-y+1,z=194/Math.max(W,H)
+let tmp=document.createElement('canvas');tmp.width=W;tmp.height=H
+let pix=g.getImageData(x,y,W,H)
+for(let i=0;i<W*H;i++)if(labels[x+i%W+w*(y+Math.floor(i/W))]!==n)pix.data[4*i+3]=0
+tmp.getContext('2d').putImageData(pix,0,0)
+let out=document.createElement('canvas');out.width=out.height=200
+out.getContext('2d',{willReadFrequently:true}).drawImage(tmp,100-W*z/2,100-H*z/2,W*z,H*z)
+sprites.push(out)
+}}}
+async function init(){
+let sheets=["art-4.png","art-5.png","art-6.png","art-7.png","art-8.png"]
+for(let i=0;i<sheets.length;i++){
+let img=new Image();await new Promise(resolve=>{img.onload=resolve;img.src=sheets[i]});extract(img,i)}
+play(Math.max(0,Math.min(29,Number(localStorageSafe())||0)));window.onresize=resize}
+init().catch(e=>$('#msg').textContent=e.message)
+
+</script></html>
+
+
